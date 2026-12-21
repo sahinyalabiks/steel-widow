@@ -34,7 +34,14 @@ body{display:flex;align-items:center;justify-content:center;background:radial-gr
 #xpFill{background:linear-gradient(90deg,#39d0ff,#7dffd9)}
 #lvl{color:#7dffd9;min-width:11cqw}
 #dist{margin-left:auto;font-variant-numeric:tabular-nums;color:#c9d4e0}
-#dock{position:absolute;left:0;right:0;bottom:0;height:var(--dock);background:linear-gradient(#171c23,#0c0f13);border-top:2px solid #2d3641;box-shadow:0 -6px 24px #000a;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:0 2cqw calc(1cqh + env(safe-area-inset-bottom));gap:1cqw}
+#dock{position:absolute;left:0;right:0;bottom:0;height:var(--dock);background:linear-gradient(#171c23,#0c0f13);border-top:2px solid #2d3641;box-shadow:0 -6px 24px #000a;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:3.4cqh 2cqw calc(1cqh + env(safe-area-inset-bottom));gap:1cqw}
+#pwr{position:absolute;left:4cqw;right:4cqw;top:1.1cqh;height:1.9cqh;border-radius:99px;background:#0009;border:1px solid #ffffff22;overflow:hidden}
+#pwrFill{position:absolute;inset:0;transform-origin:left;border-radius:99px;background:linear-gradient(90deg,#2f8cff,#6ff0ff)}
+#pwr.low #pwrFill{background:linear-gradient(90deg,#ff7a1a,#ffc14a)}
+#pwr.stall #pwrFill{background:#ff3d2e}
+#pwrTxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.3cqw;font-weight:800;letter-spacing:.16em;text-shadow:0 1px 2px #000}
+#toast{position:absolute;left:0;right:0;top:20%;text-align:center;font-size:5cqw;font-weight:900;letter-spacing:.18em;color:#fff;text-shadow:0 0 4cqw #ff8a1f,0 2px 4px #000;opacity:0;transition:opacity .45s;pointer-events:none}
+#toast small{display:block;font-size:3cqw;letter-spacing:.24em;color:#ffc14a;margin-top:.6cqh}
 .slot{display:flex;flex-direction:column;align-items:center;gap:.7cqh;--c:#55606e}
 .btn{position:relative;width:19.5cqw;height:19.5cqw;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2b333e,#12161b);box-shadow:0 .6cqw 0 #05070a,inset 0 0 0 1px #ffffff14;touch-action:none;transition:transform .05s}
 .btn svg.r{position:absolute;inset:-4%;width:108%;height:108%;transform:rotate(-90deg)}
@@ -76,15 +83,16 @@ body{display:flex;align-items:center;justify-content:center;background:radial-gr
   <div id="view">
     <canvas id="c"></canvas>
     <div id="vig"></div>
+    <div id="toast"></div>
     <div id="hud">
       <div class="row"><span>HP</span><div class="bar"><i id="hpFill"></i><span id="hpTxt"></span></div></div>
       <div class="row"><span id="lvl">LV 1</span><div class="bar xp"><i id="xpFill"></i></div><span id="dist">0 m</span></div>
     </div>
   </div>
-  <div id="dock"></div>
+  <div id="dock"><div id="pwr"><i id="pwrFill"></i><span id="pwrTxt">REACTOR</span></div></div>
   <div class="ov on" id="ovStart">
     <h1>STEEL<br><b>WIDOW</b></h1>
-    <p>Your walker never stops. Weapons aim themselves.<br><b>Hold a weapon button to fire.</b><br>Match the gun to the target, watch your ammo, build your loadout.</p>
+    <p>Your walker never stops. Weapons aim themselves.<br><b>Hold a weapon button to fire.</b><br>Every weapon drains the same reactor. It recharges fastest when you hold fire, so pick the right gun for each wave.</p>
     <button class="go" id="btnStart">DEPLOY</button>
   </div>
   <div class="ov" id="ovPick"><h2 id="pickTitle">UPGRADE</h2><div id="cards" style="display:contents"></div></div>
@@ -103,21 +111,24 @@ const CFG = {
   camDist: 55, camPitchDeg: 70, camFov: 38, camLookAhead: 6.5,
   stepTrigger: 1.1, stepAhead: 1.3, stepTime: 0.2, stepHeight: 0.9,
   xpBase: 5, xpPerLevel: 4, maxWeaponLevel: 5,
-  idleRegenDelay: 0.8,
+  power: 100, recharge: 20, rechargeFiringMul: .25, rechargeDelay: .5, stallBelow: 3, stallTime: 2.2,
+  maxEnemies: 15,
 };
 const WEAPONS = {
-  mg:     { name:'Machine Gun',  short:'MG',     tag:'ANTI-LIGHT',               css:'#ffd24a', prefer:'light',   interval:.075, mag:90,  reload:2.0, dmg:7,   mult:{light:1.6, armored:.3}, turn:9,
-            desc:'Very high fire rate. Shreds light units, barely scratches armor.' },
-  cannon: { name:'Heavy Cannon', short:'CANNON', tag:'ANTI-ARMOR',               css:'#ff8a3c', prefer:'armored', interval:1.5,  mag:6,   reload:3.2, dmg:130, mult:{light:1, armored:2},    turn:3.5, splash:2.4,
-            desc:'Slow, explosive shells. Cracks armored targets open.' },
-  flamer: { name:'Flamer',       short:'FLAMER', tag:'ANTI-LIGHT · SHORT RANGE', css:'#ff5a2a', prefer:'light',   interval:.05,  mag:100, reload:2.6, dmg:5,   mult:{light:1.5, armored:.3}, turn:7, range:8, cone:.4,
+  mg:     { name:'Machine Gun',  short:'MG',     tag:'ANTI-LIGHT',               css:'#ffd24a', prefer:'light',   interval:.075, cost:1.3, dmg:7,   mult:{light:1.6, armored:.1}, turn:9,
+            desc:'Very high fire rate. Shreds light units, useless against armor.' },
+  cannon: { name:'Heavy Cannon', short:'CANNON', tag:'ANTI-ARMOR',               css:'#ff8a3c', prefer:'armored', interval:1.5,  cost:24,  dmg:130, mult:{light:.15, armored:2},    turn:3.5, splash:2.4,
+            desc:'Slow, costly shells. Cracks armored targets open, wasted on light ones.' },
+  flamer: { name:'Flamer',       short:'FLAMER', tag:'ANTI-LIGHT · SHORT RANGE', css:'#ff5a2a', prefer:'light',   interval:.05,  cost:1.4, dmg:5,   mult:{light:1.5, armored:.1}, turn:7, range:8, cone:.4,
             desc:'Continuous cone of fire. Melts light swarms up close, useless at range.' },
-  laser:  { name:'Laser',        short:'LASER',  tag:'PIERCING',                 css:'#4fe3ff', prefer:null,      interval:.8,   mag:10,  reload:3.0, dmg:55,  mult:{light:1, armored:1},    turn:6,
+  laser:  { name:'Laser',        short:'LASER',  tag:'PIERCING',                 css:'#4fe3ff', prefer:null,      interval:.8,   cost:13,  dmg:55,   mult:{light:1, armored:1},    turn:6,
             desc:'Pierces everything in a line. Picks the angle that hits the most targets.' },
 };
 const PERKS = {
   maxhp: { name:'Reinforced Hull', tag:'HULL', css:'#7dffd9', desc:'+30 max HP and repair 30 HP now.' },
   regen: { name:'Repair Drones',   tag:'HULL', css:'#9dff6a', desc:'+1.2 HP regenerated per second.' },
+  reactor: { name:'Bigger Reactor', tag:'POWER', css:'#6ff0ff', desc:'+25 reactor capacity.' },
+  coolant: { name:'Fast Recharge',  tag:'POWER', css:'#5aa8ff', desc:'Reactor recharges 20% faster.' },
 };
 const ENEMIES = {
   skitter: { cls:'light',   beh:'suicide', hp:14,  r:.55, speed:4.8, xp:1, touch:10 },
@@ -131,6 +142,8 @@ const ICONS = {
   flamer:'<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 1 3 2 3 1-2 0-5 1-9z"/>',
   laser:'<path d="M13 2 5 13h5l-1 9 8-12h-5z"/>',
   regen:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',
+  reactor:'<rect x="6" y="5" width="12" height="16" rx="2"/><rect x="9.5" y="2" width="5" height="3"/>',
+  coolant:'<path d="M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5z"/><path d="M12 0l5.5 5.5L12 11z"/>',
   maxhp:'<path d="M12 2 4 5v6c0 5 3.4 9 8 11 4.6-2 8-6 8-11V5z"/>',
 };
 const icon = id => `<svg viewBox="0 0 24 24">${ICONS[id]}</svg>`;
@@ -439,7 +452,7 @@ function buildEnemy(type){
 function spawnEnemy(type,x,z){
   const def=ENEMIES[type], g=new THREE.Group(), model=buildEnemy(type); g.add(model); g.position.set(x,0,z); scene.add(g);
   const meshes=[]; model.traverse(o=>{ if(o.isMesh) meshes.push({o,m:o.material}); });
-  const hp=def.hp*(1+game.t/120);
+  const hp=def.hp*(1+game.wave*.05);
   const e={ type,def,g,model,meshes,x,z,hp,maxHp:hp,r:def.r,t:rnd(10),flash:0,fl:false,on:false,dead:false,by:model.position.y,
     atk:.3, shotT:def.shot?rnd(.8,def.shot.interval):0, ax:x, wob:rnd(.6,1.3), wamp:type==='drone'?rnd(1,2.5):0, spin:model.getObjectByName('spin'), muz:model.getObjectByName('muz'), bar:null };
   if(def.cls==='armored'){ const bar=new THREE.Group(); const bg=new THREE.Mesh(EG.barBg,barBgMat), fg=new THREE.Mesh(EG.barFg,barFgMat); fg.position.x=-1.05; fg.position.z=.01; bg.renderOrder=8; fg.renderOrder=9;
@@ -549,12 +562,12 @@ function buildTurret(id){
   else { mk(new THREE.BoxGeometry(.4,.34,.9),MAT.hull,0,.24,0,b); mk(new THREE.BoxGeometry(.07,.07,.9),MAT.hullDark,-.15,.24,-.8,b); mk(new THREE.BoxGeometry(.07,.07,.9),MAT.hullDark,.15,.24,-.8,b); mk(new THREE.OctahedronGeometry(.15,0),MAT.cyan,0,.24,-.75,b).castShadow=false; mk(new THREE.BoxGeometry(.42,.06,.3),MAT.cyan,0,.43,.15,b).castShadow=false; len=1.25; }
   return {t,b,len};
 }
-function recalc(w){ const k=w.lvl-1; w.mag=Math.round(w.def.mag*(1+.2*k)); w.dmg=w.def.dmg*(1+.25*k); w.reloadTime=w.def.reload*Math.pow(.9,k); }
+function recalc(w){ const k=w.lvl-1; w.dmg=w.def.dmg*(1+.25*k); w.cost=w.def.cost*Math.pow(.92,k); }
 function addWeapon(id){
   const slot=weapons.findIndex(w=>!w); if(slot<0) return;
   const tr=buildTurret(id), h=HARD[slot]; tr.t.position.set(h[0],h[1],h[2]); mech.body.add(tr.t);
-  const w={ id, def:WEAPONS[id], lvl:1, slot, cd:0, reloading:false, rt:0, idle:9, held:false, ang:0, target:null, retT:0, kick:0, alt:1, fired:false, ...tr };
-  recalc(w); w.ammo=w.mag; weapons[slot]=w; bindSlot(slot);
+  const w={ id, def:WEAPONS[id], lvl:1, slot, cd:0, held:false, ang:0, target:null, retT:0, kick:0, alt:1, fired:false, ...tr };
+  recalc(w); weapons[slot]=w; bindSlot(slot);
 }
 const dist2m = e => e.x*e.x+(e.z-mech.z)*(e.z-mech.z);
 function nearest(f){ let b=null, bs=1e9; for(const e of enemies){ if(e.dead||!e.on||!f(e)) continue; const s=dist2m(e); if(s<bs){bs=s;b=e;} } return b; }
@@ -571,23 +584,23 @@ function pickTarget(w,px,pz){
 }
 let flameOn=false;
 function updateWeapons(dt){
-  flameOn=false;
+  flameOn=false; let anyFired=false; const stalled=game.stall>0;
   for(const w of weapons){ if(!w) continue; const d=w.def;
     w.t.getWorldPosition(_v); const px=_v.x, py=_v.y+.25, pz=_v.z;
     w.retT-=dt; if(w.retT<=0||(w.target&&w.target.dead)){ w.retT=.15; w.target=pickTarget(w,px,pz); }
     let want=0; if(w.target) want=Math.atan2(-(w.target.x-px),-(w.target.z-pz));
     let diff=want-w.ang; diff=Math.atan2(Math.sin(diff),Math.cos(diff)); const st=d.turn*dt; w.ang+=clamp(diff,-st,st);
     w.t.rotation.y=w.ang; w.kick*=Math.max(0,1-dt*14); w.b.position.z=w.kick;
-    w.cd=Math.max(0,w.cd-dt); w.fired=false;
-    if(w.reloading){ w.rt+=dt; if(w.rt>=w.reloadTime){ w.reloading=false; w.ammo=w.mag; SFX.pick&&tone('square',300,600,.08,.12); } }
-    else if(w.held && w.ammo>=1){ w.idle=0;
-      const aligned = !(w.id==='cannon' && w.target && Math.abs(diff)>.1);
-      if(w.cd<=0 && aligned){ w.cd=d.interval; w.ammo-=1; w.fired=true; fireWeapon(w,px,py,pz); }
-      if(w.id==='flamer') flameOn=true;
-    } else { w.idle+=dt; if(w.idle>CFG.idleRegenDelay && w.ammo<w.mag) w.ammo=Math.min(w.mag,w.ammo+w.mag/(w.reloadTime*1.6)*dt); }
-    if(w.ammo<1 && !w.reloading && w.held){ w.reloading=true; w.rt=0; }
-    if(w.ammo<1 && !w.reloading && !w.held && w.idle<=CFG.idleRegenDelay){ w.reloading=true; w.rt=0; }
+    w.cd=Math.max(0,w.cd-dt);
+    if(!w.held||stalled||game.power<w.cost) continue;
+    if(w.id==='flamer') flameOn=true;
+    const aligned = !(w.id==='cannon' && w.target && Math.abs(diff)>.1);
+    if(w.cd<=0 && aligned){ w.cd=d.interval; game.power-=w.cost; anyFired=true; fireWeapon(w,px,py,pz); }
   }
+  if(anyFired) game.sinceFire=0; else game.sinceFire+=dt;
+  if(stalled) game.stall-=dt;
+  else if(anyFired && game.power<CFG.stallBelow){ game.stall=CFG.stallTime; game.power=0; flameOn=false; tone('sawtooth',300,40,.5,.5); burst(.3,.4,'lowpass',400); buzz([40,40,120]); addShake(.2); }
+  else game.power=Math.min(game.maxPower, game.power+game.recharge*(game.sinceFire>CFG.rechargeDelay?1:CFG.rechargeFiringMul)*dt);
   if(flameGain) flameGain.gain.setTargetAtTime(flameOn?.55:0, AC.currentTime, .04);
 }
 function fireWeapon(w,px,py,pz){
@@ -634,37 +647,44 @@ for(let i=0;i<4;i++){
   const s={el,btn:el.querySelector('.btn'),ring:el.querySelector('.ring'),ico:el.querySelector('.ico'),ammo:el.querySelector('.ammo'),nm:el.querySelector('.nm'),lastAmmo:'',lastOff:-1,lastCls:''};
   slotEls.push(s);
   const set=(v,ev)=>{ const w=weapons[i]; if(!w) return; w.held=v&&state==='play'; if(v&&ev){ try{s.btn.setPointerCapture(ev.pointerId);}catch(e){} } };
-  s.btn.addEventListener('pointerdown',e=>{e.preventDefault(); audioInit(); set(true,e); if(weapons[i]) buzz(weapons[i].reloading||weapons[i].ammo<1?[15,40,15]:10);});
+  s.btn.addEventListener('pointerdown',e=>{e.preventDefault(); audioInit(); set(true,e); if(weapons[i]) buzz(game.stall>0||game.power<weapons[i].cost?[15,40,15]:10);});
   for(const n of ['pointerup','pointercancel','lostpointercapture']) s.btn.addEventListener(n,()=>set(false));
 }
-function bindSlot(i){ const w=weapons[i], s=slotEls[i]; s.el.style.setProperty('--c',w.def.css); s.ico.innerHTML=icon(w.id); s.nm.textContent=w.def.short+(w.lvl>1?' '+w.lvl:''); }
+function bindSlot(i){ const w=weapons[i], s=slotEls[i]; s.el.style.setProperty('--c',w.def.css); s.ico.innerHTML=icon(w.id); s.nm.textContent=w.def.short+(w.lvl>1?' '+w.lvl:''); s.ammo.textContent='⚡ '+(w.def.interval<.2?Math.round(w.cost/w.def.interval)+'/s':Math.round(w.cost)); }
 function resetSlot(i){ const s=slotEls[i]; s.el.className='slot empty'; s.lastCls=''; s.ammo.textContent='–'; s.nm.textContent='EMPTY'; s.ico.innerHTML=''; s.lastAmmo=''; }
 addEventListener('keydown',e=>{ const i='1234'.indexOf(e.key); if(i>=0&&weapons[i]&&state==='play') weapons[i].held=true; });
 addEventListener('keyup',e=>{ const i='1234'.indexOf(e.key); if(i>=0&&weapons[i]) weapons[i].held=false; });
 addEventListener('contextmenu',e=>e.preventDefault());
 const hpFill=$('hpFill'), hpTxt=$('hpTxt'), xpFill=$('xpFill'), lvlEl=$('lvl'), distEl=$('dist'), vig=$('vig');
+const pwr=$('pwr'), pwrFill=$('pwrFill'), pwrTxt=$('pwrTxt'), toastEl=$('toast'); let pwrCls='', toastT=0;
+function toast(t,sub){ toastEl.innerHTML=t+(sub?`<small>${sub}</small>`:''); toastEl.style.opacity=1; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.opacity=0,1600); }
 function hud(){
   hpFill.style.transform=`scaleX(${clamp(game.hp/game.maxHp,0,1)})`; hpTxt.textContent=`${Math.ceil(game.hp)} / ${game.maxHp}`;
   xpFill.style.transform=`scaleX(${clamp(game.xp/xpNeed(),0,1)})`; lvlEl.textContent='LV '+game.level; distEl.textContent=Math.round(-mech.z)+' m';
   vig.style.opacity=game.hurtT>0?game.hurtT*.8:0;
+  const stalled=game.stall>0, pf=game.power/game.maxPower;
+  pwrFill.style.transform=`scaleX(${stalled?1-game.stall/CFG.stallTime:clamp(pf,0,1)})`;
+  const pc=stalled?'stall':pf<.25?'low':''; if(pc!==pwrCls){ pwrCls=pc; pwr.className=pc; pwrTxt.textContent=stalled?'OVERLOAD — REBOOTING':'REACTOR'; }
   for(let i=0;i<4;i++){ const w=weapons[i], s=slotEls[i]; if(!w) continue;
-    const fill=w.reloading ? w.rt/w.reloadTime : 1-w.cd/w.def.interval, off=Math.round((1-clamp(fill,0,1))*100);
+    const off=Math.round(clamp(w.cd/w.def.interval,0,1)*100);
     if(off!==s.lastOff){ s.lastOff=off; s.ring.style.strokeDashoffset=off; }
-    const a=`${Math.floor(w.ammo)}/${w.mag}`; if(a!==s.lastAmmo){ s.lastAmmo=a; s.ammo.textContent=a; }
-    const cls='slot'+(w.held?' held':'')+(w.reloading?' reload':''); if(cls!==s.lastCls){ s.lastCls=cls; s.el.className=cls; }
+    const cls='slot'+(w.held?' held':'')+(stalled||game.power<w.cost?' reload':''); if(cls!==s.lastCls){ s.lastCls=cls; s.el.className=cls; }
   }
 }
 
 /* ───────────── game state / roguelite ───────────── */
 let state='menu';
-const game={ hp:CFG.maxHp, maxHp:CFG.maxHp, regen:0, xp:0, level:1, kills:0, t:0, spawnT:1.5, hurtT:0, deadT:0 };
+const fresh=()=>({ hp:CFG.maxHp, maxHp:CFG.maxHp, regen:0, xp:0, level:1, kills:0, t:0, hurtT:0, deadT:0, boomT:0,
+  power:CFG.power, maxPower:CFG.power, recharge:CFG.recharge, sinceFire:9, stall:0,
+  wave:0, phase:'gap', waveT:2, fightT:0, fightMax:20, second:null, lastPat:null });
+const game=fresh();
 const xpNeed = ()=> CFG.xpBase+game.level*CFG.xpPerLevel;
 function buildOptions(first){
   const pool=[]; const owned=weapons.filter(Boolean);
   for(const id in WEAPONS){ const w=owned.find(o=>o.id===id);
     if(!w) pool.push({kind:'weapon',id,weight:first?1:(owned.length<2?3:1.6)});
     else if(w.lvl<CFG.maxWeaponLevel) pool.push({kind:'up',id,w,weight:1.3}); }
-  if(!first){ pool.push({kind:'perk',id:'maxhp',weight:1},{kind:'perk',id:'regen',weight:1}); }
+  if(!first){ for(const id in PERKS) pool.push({kind:'perk',id,weight:1}); }
   const out=[]; while(out.length<3&&pool.length){ let tot=0; for(const p of pool) tot+=p.weight; let r=rnd(tot), i=0; for(;i<pool.length-1;i++){ r-=pool[i].weight; if(r<=0) break; } out.push(pool.splice(i,1)[0]); }
   return out;
 }
@@ -675,7 +695,7 @@ function showPick(first){
   for(const o of buildOptions(first)){
     const d = o.kind==='perk' ? PERKS[o.id] : WEAPONS[o.id], b=document.createElement('button'); b.className='card'; b.style.setProperty('--c',d.css);
     const badge = o.kind==='weapon' ? 'NEW' : o.kind==='up' ? `LV ${o.w.lvl} → ${o.w.lvl+1}` : '';
-    const desc = o.kind==='up' ? '+25% damage, +20% ammo, 10% faster reload.' : d.desc;
+    const desc = o.kind==='up' ? '+25% damage and 8% less power per shot.' : d.desc;
     b.innerHTML=`<div class="ci">${icon(o.id)}</div><div><div class="t">${d.name}${badge?`<em>${badge}</em>`:''}</div><div class="g">${d.tag}</div><div class="d">${desc}</div></div>`;
     b.addEventListener('click',()=>{ applyOption(o); $('ovPick').classList.remove('on'); state='play'; last=performance.now(); SFX.pick(); buzz(20); });
     wrap.appendChild(b);
@@ -684,22 +704,40 @@ function showPick(first){
 }
 function applyOption(o){
   if(o.kind==='weapon') addWeapon(o.id);
-  else if(o.kind==='up'){ o.w.lvl++; recalc(o.w); o.w.ammo=o.w.mag; o.w.reloading=false; bindSlot(o.w.slot); }
+  else if(o.kind==='up'){ o.w.lvl++; recalc(o.w); bindSlot(o.w.slot); }
   else if(o.id==='maxhp'){ game.maxHp+=30; game.hp=Math.min(game.maxHp,game.hp+30); }
-  else game.regen+=1.2;
+  else if(o.id==='regen') game.regen+=1.2;
+  else if(o.id==='reactor'){ game.maxPower+=25; game.power+=25; }
+  else game.recharge*=1.2;
+}
+const side = i => (i%2?1:-1)*Math.ceil(i/2);
+const PATTERNS = [
+  { name:'SWARM',     min:1, f(k,z){ const cx=rnd(-7,7), n=4+Math.round(4*k); for(let i=0;i<n;i++) spawnEnemy('skitter',cx+rnd(-1.6,1.6),z-rnd(3)); } },
+  { name:'COLUMN',    min:1, f(k,z){ const cx=rnd(-6,6), n=4+Math.round(4*k); for(let i=0;i<n;i++){ const e=spawnEnemy('skitter',cx,z-i*1.5); e.t=0; e.wob=1; } } },
+  { name:'DRONES',    min:2, f(k,z){ const cx=rnd(-4,4), n=2+Math.round(2*k); for(let i=0;i<n;i++) spawnEnemy('drone',cx+side(i)*3.2,z-Math.abs(side(i))); } },
+  { name:'BULWARK',   min:3, f(k,z){ const cx=rnd(-5,5), n=k>.55?2:1; for(let i=0;i<n;i++) spawnEnemy('bulwark',cx+side(i)*4,z); } },
+  { name:'SIEGE',     min:5, f(k,z){ const cx=rnd(-5,5), n=k>.7?2:1; for(let i=0;i<n;i++) spawnEnemy('siege',cx+side(i)*6,z); } },
+  { name:'ESCORT',    min:6, f(k,z){ const cx=rnd(-5,5); spawnEnemy('bulwark',cx,z); for(let i=1;i<=2+Math.round(k);i++) spawnEnemy('drone',cx+side(i)*3,z-2); } },
+  { name:'PINCER',    min:7, f(k){ const n=3+Math.round(2*k); for(const sd of [-1,1]) for(let i=0;i<n;i++) spawnEnemy('skitter',sd*rnd(14,16),mech.z-rnd(12,24)); } },
+  { name:'ARTILLERY', min:8, f(k,z){ const cx=rnd(-6,6); spawnEnemy('siege',-cx,z); for(let i=0;i<4+Math.round(3*k);i++){ const e=spawnEnemy('skitter',cx,z-i*1.5); e.t=0; e.wob=1; } } },
+];
+function pickPattern(){
+  const ok=PATTERNS.filter(p=>p.min<=game.wave && p!==game.lastPat);
+  return ok.find(p=>p.min===game.wave && p.min>1) || ok[Math.floor(rnd(ok.length))];
 }
 function director(dt){
-  game.t+=dt; game.spawnT-=dt; if(game.spawnT>0||enemies.length>70) return;
-  const t=game.t; game.spawnT=Math.max(.85,2.5-t*.011)*rnd(.8,1.2);
-  const opts=[['skitter',5]]; if(t>8) opts.push(['drone',3]); if(t>18) opts.push(['bulwark',2.2+t*.006]); if(t>38) opts.push(['siege',1.6+t*.006]);
-  let tot=0; for(const o of opts) tot+=o[1]; let r=rnd(tot), type='skitter'; for(const o of opts){ r-=o[1]; if(r<=0){type=o[0];break;} }
-  const zf=mech.z-34;
-  if(type==='skitter'){ const n=Math.min(11,3+Math.floor(t/22)+Math.floor(rnd(3)));
-    if(Math.random()<.28&&t>12){ const sd=Math.random()<.5?-1:1; for(let i=0;i<n;i++) spawnEnemy('skitter',sd*rnd(14,16),mech.z-rnd(10,25)); }
-    else { const cx=rnd(-8,8); for(let i=0;i<n;i++) spawnEnemy('skitter',cx+rnd(-2,2),zf-rnd(4)); } }
-  else if(type==='drone'){ const n=Math.min(5,2+Math.floor(t/45)); for(let i=0;i<n;i++) spawnEnemy('drone',rnd(-9,9),zf-rnd(3)); }
-  else if(type==='bulwark'){ const n=t>80&&Math.random()<.4?2:1; for(let i=0;i<n;i++) spawnEnemy('bulwark',rnd(-7,7),zf-i*3); }
-  else spawnEnemy('siege',rnd(-8,8),zf);
+  game.t+=dt; const k=clamp((game.wave-1)/18,0,1), zf=mech.z-34;
+  if(game.phase==='fight'){
+    game.fightT+=dt;
+    if(game.second && game.fightT>3.5){ if(enemies.length<=CFG.maxEnemies-8) game.second.f(k,zf); game.second=null; }
+    if(!game.second && (enemies.length===0 || game.fightT>game.fightMax)){ game.phase='gap'; game.waveT=Math.max(2,4.5-game.wave*.1); }
+    return;
+  }
+  game.waveT-=dt; if(game.waveT>0 || enemies.length>CFG.maxEnemies-8) return;
+  game.wave++; const p=pickPattern(); game.lastPat=p; p.f(clamp((game.wave-1)/18,0,1),zf);
+  game.second=null; let sub=p.name;
+  if(game.wave>=9){ const q=PATTERNS.filter(o=>o.min<=game.wave&&o!==p); game.second=q[Math.floor(rnd(q.length))]; sub+=' + '+game.second.name; }
+  game.phase='fight'; game.fightT=0; game.fightMax=Math.max(12,24-game.wave*.4); toast('WAVE '+game.wave,sub);
 }
 function step(dt){
   updateMech(dt,true); director(dt); updateEnemies(dt); updateWeapons(dt); updateShots(dt);
@@ -715,7 +753,7 @@ function reset(){
   for(const e of enemies) scene.remove(e.g); enemies.length=0;
   for(const s of shots) freeMesh(s.k,s.m); shots.length=0; for(const s of eshots) freeMesh(s.k,s.m); eshots.length=0;
   for(let i=0;i<4;i++){ const w=weapons[i]; if(w){ mech.body.remove(w.t); weapons[i]=null; } resetSlot(i); }
-  Object.assign(game,{hp:CFG.maxHp,maxHp:CFG.maxHp,regen:0,xp:0,level:1,kills:0,t:0,spawnT:1.5,hurtT:0});
+  Object.assign(game,fresh());
   mech.z=0; mech.group.visible=true; for(const L of mech.legs) for(const m of [L.up,L.lo,L.knee,L.hipM,L.pad]) m.visible=true;
   resetFeet(); props.forEach(p=>placeProp(p,rnd(-52,16)));
 }
