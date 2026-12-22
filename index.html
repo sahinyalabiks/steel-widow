@@ -24,17 +24,18 @@ body{display:flex;align-items:center;justify-content:center;background:radial-gr
 #view{position:absolute;left:0;right:0;top:0;bottom:var(--dock);overflow:hidden;background:#0b1016}
 #view canvas{display:block;width:100%;height:100%}
 #vig{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 45%,#ff1a1acc 100%)}
-#hud{position:absolute;left:0;right:0;top:0;padding:calc(var(--safeT) + 1cqh) 4cqw 0;pointer-events:none;display:flex;flex-direction:column;gap:1cqh;text-shadow:0 1px 3px #000}
+#hpBar{position:absolute;left:0;top:0;height:.75cqh;min-height:4px;border-radius:99px;background:#000b;border:1px solid #ffffff33;overflow:hidden;pointer-events:none;will-change:transform}
+#hpBar>i{position:absolute;inset:0;border-radius:99px;transform-origin:left}
+#xpRow{position:absolute;left:4cqw;right:4cqw;bottom:calc(.9cqh + env(safe-area-inset-bottom));font-size:2.6cqw;color:#9fb0c2}
 .row{display:flex;align-items:center;gap:2.5cqw;font-size:3.3cqw;font-weight:700;letter-spacing:.06em}
 .bar{position:relative;flex:1;height:2.1cqh;border-radius:99px;background:#0009;border:1px solid #ffffff22;overflow:hidden}
 .bar>i{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:99px;transform-origin:left}
 #hpFill{background:linear-gradient(90deg,#ff5a3c,#ffc14a)}
-#hpTxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.8cqw}
 .bar.xp{height:1cqh}
 #xpFill{background:linear-gradient(90deg,#39d0ff,#7dffd9)}
 #lvl{color:#7dffd9;min-width:11cqw}
 #dist{margin-left:auto;font-variant-numeric:tabular-nums;color:#c9d4e0}
-#dock{position:absolute;left:0;right:0;bottom:0;height:var(--dock);background:linear-gradient(#171c23,#0c0f13);border-top:2px solid #2d3641;box-shadow:0 -6px 24px #000a;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:3.4cqh 2cqw calc(1cqh + env(safe-area-inset-bottom));gap:1cqw}
+#dock{position:absolute;left:0;right:0;bottom:0;height:var(--dock);background:linear-gradient(#171c23,#0c0f13);border-top:2px solid #2d3641;box-shadow:0 -6px 24px #000a;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:3.4cqh 2cqw calc(2.6cqh + env(safe-area-inset-bottom));gap:1cqw}
 #pwr{position:absolute;left:4cqw;right:4cqw;top:1.1cqh;height:1.9cqh;border-radius:99px;background:#0009;border:1px solid #ffffff22;overflow:hidden}
 #pwrFill{position:absolute;inset:0;transform-origin:left;border-radius:99px;background:linear-gradient(90deg,#2f8cff,#6ff0ff)}
 #pwr.low #pwrFill{background:linear-gradient(90deg,#ff7a1a,#ffc14a)}
@@ -81,12 +82,9 @@ body{display:flex;align-items:center;justify-content:center;background:radial-gr
   <div id="view">
     <canvas id="c"></canvas>
     <div id="vig"></div>
-    <div id="hud">
-      <div class="row"><span>HP</span><div class="bar"><i id="hpFill"></i><span id="hpTxt"></span></div></div>
-      <div class="row"><span id="lvl">LV 1</span><div class="bar xp"><i id="xpFill"></i></div><span id="dist">0 m</span></div>
-    </div>
+    <div id="hpBar"><i id="hpFill"></i></div>
   </div>
-  <div id="dock"><div id="pwr"><i id="pwrFill"></i><span id="pwrTxt">REACTOR</span></div></div>
+  <div id="dock"><div id="pwr"><i id="pwrFill"></i><span id="pwrTxt">REACTOR</span></div><div id="xpRow" class="row"><span id="lvl">LV 1</span><div class="bar xp"><i id="xpFill"></i></div><span id="dist">0 m</span></div></div>
   <div class="ov on" id="ovStart">
     <h1>STEEL<br><b>WIDOW</b></h1>
     <p>Your walker never stops. Weapons aim themselves.<br><b>Hold a weapon button to fire.</b><br>Every weapon drains the same reactor. It recharges fastest when you hold fire, so pick the right gun for each wave.</p>
@@ -109,7 +107,7 @@ const CFG = {
   stepTrigger: 1.1, stepAhead: 1.3, stepTime: 0.2, stepHeight: 0.9,
   xpBase: 5, xpPerLevel: 4, maxWeaponLevel: 5,
   power: 100, recharge: 20, rechargeFiringMul: .25, rechargeDelay: .5, stallBelow: 3, stallTime: 2.2,
-  maxEnemies: 15,
+  maxEnemies: 15, hpBarHalf: 2.6, hpBarBack: 4.2, fireMargin: 2,
 };
 const WEAPONS = {
   mg:     { name:'Machine Gun',  short:'MG',     tag:'ANTI-LIGHT',               css:'#ffd24a', prefer:'light',   interval:.075, cost:1.3, dmg:7,   mult:{light:1.6, armored:.1}, turn:9,
@@ -128,10 +126,10 @@ const PERKS = {
   coolant: { name:'Fast Recharge',  tag:'POWER', css:'#5aa8ff', desc:'Reactor recharges 20% faster.' },
 };
 const ENEMIES = {
-  skitter: { cls:'light',   beh:'suicide', hp:14,  r:.55, speed:4.8, xp:1, touch:10 },
-  drone:   { cls:'light',   beh:'ranged',  hp:26,  r:.6,  speed:4,   xp:2, keep:14, shot:{dmg:5,  interval:2.3, speed:7.5} },
-  bulwark: { cls:'armored', beh:'melee',   hp:300, r:1.35,speed:3.2, xp:7, touch:14, interval:1.0 },
-  siege:   { cls:'armored', beh:'ranged',  hp:240, r:1.3, speed:2.1, xp:8, keep:18, shot:{dmg:16, interval:3.2, speed:6.5, big:true} },
+  skitter: { cls:'light',   beh:'suicide', hp:14,  r:.55, speed:2.4, xp:1, touch:10 },
+  drone:   { cls:'light',   beh:'ranged',  hp:26,  r:.6,  speed:2,   xp:2, keep:7, shot:{dmg:5,  interval:2.3, speed:7.5} },
+  bulwark: { cls:'armored', beh:'melee',   hp:300, r:1.35,speed:1.6, xp:7, touch:14, interval:1.0 },
+  siege:   { cls:'armored', beh:'ranged',  hp:240, r:1.3, speed:1.05,xp:8, keep:9, shot:{dmg:16, interval:3.2, speed:6.5, big:true} },
 };
 const ICONS = {
   mg:'<rect x="4" y="5" width="3.6" height="14" rx="1.8"/><rect x="10.2" y="5" width="3.6" height="14" rx="1.8"/><rect x="16.4" y="5" width="3.6" height="14" rx="1.8"/>',
@@ -487,7 +485,7 @@ function updateEnemies(dt){
       const tx=e.ax+Math.sin(e.t*e.wob)*e.wamp, tz=mz-def.keep, ox=tx-e.x, oz=tz-e.z, od=Math.hypot(ox,oz), s=Math.min(od,def.speed*dt);
       if(od>.01){ e.x+=ox/od*s; e.z+=oz/od*s; }
       const sh=def.shot;
-      if(e.on){ e.shotT-=dt;
+      if(e.on && d<def.keep+CFG.fireMargin){ e.shotT-=dt;
         if(e.muz) e.muz.scale.setScalar(e.shotT<.6 ? 1+(0.6-e.shotT)*4 : 1);
         if(e.shotT<=0){ e.shotT=sh.interval*rnd(.85,1.15); enemyShoot(e,sh); } }
     }
@@ -652,10 +650,14 @@ function resetSlot(i){ const s=slotEls[i]; s.el.className='slot empty'; s.lastCl
 addEventListener('keydown',e=>{ const i='1234'.indexOf(e.key); if(i>=0&&weapons[i]&&state==='play') weapons[i].held=true; });
 addEventListener('keyup',e=>{ const i='1234'.indexOf(e.key); if(i>=0&&weapons[i]) weapons[i].held=false; });
 addEventListener('contextmenu',e=>e.preventDefault());
-const hpFill=$('hpFill'), hpTxt=$('hpTxt'), xpFill=$('xpFill'), lvlEl=$('lvl'), distEl=$('dist'), vig=$('vig');
+const hpBar=$('hpBar'), hpFill=$('hpFill'), xpFill=$('xpFill'), lvlEl=$('lvl'), distEl=$('dist'), vig=$('vig');
 const pwr=$('pwr'), pwrFill=$('pwrFill'), pwrTxt=$('pwrTxt'); let pwrCls='';
 function hud(){
-  hpFill.style.transform=`scaleX(${clamp(game.hp/game.maxHp,0,1)})`; hpTxt.textContent=`${Math.ceil(game.hp)} / ${game.maxHp}`;
+  hpFill.style.transform=`scaleX(${clamp(game.hp/game.maxHp,0,1)})`;
+  { const cw=renderer.domElement.clientWidth, ch=renderer.domElement.clientHeight;
+    _v.set(-CFG.hpBarHalf,0,mech.z+CFG.hpBarBack).project(camera); const x0=(_v.x*.5+.5)*cw, y0=(-_v.y*.5+.5)*ch;
+    _v.set(CFG.hpBarHalf,0,mech.z+CFG.hpBarBack).project(camera); const x1=(_v.x*.5+.5)*cw;
+    hpBar.style.width=(x1-x0)+'px'; hpBar.style.transform=`translate(${x0}px,${y0}px)`; hpBar.style.display=mech.group.visible?'':'none'; }
   xpFill.style.transform=`scaleX(${clamp(game.xp/xpNeed(),0,1)})`; lvlEl.textContent='LV '+game.level; distEl.textContent=Math.round(-mech.z)+' m';
   vig.style.opacity=game.hurtT>0?game.hurtT*.8:0;
   const stalled=game.stall>0, pf=game.power/game.maxPower;
