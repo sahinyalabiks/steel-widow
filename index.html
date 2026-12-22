@@ -114,7 +114,7 @@ const CFG = {
 const WEAPONS = {
   mg:     { name:'Machine Gun',  short:'MG',     tag:'ANTI-LIGHT',               css:'#ffd24a', prefer:'light',   interval:.075, cost:1.3, dmg:7,   mult:{light:1.6, armored:.1}, turn:9,
             desc:'Very high fire rate. Shreds light units, useless against armor.' },
-  cannon: { name:'Heavy Cannon', short:'CANNON', tag:'ANTI-ARMOR',               css:'#ff8a3c', prefer:'armored', interval:1.5,  cost:24,  dmg:130, mult:{light:.15, armored:2},    turn:3.5, splash:2.4,
+  cannon: { name:'Heavy Cannon', short:'CANNON', tag:'ANTI-ARMOR',               css:'#ff8a3c', prefer:'armored', interval:.75,  cost:24,  dmg:130, mult:{light:.15, armored:2},    turn:3.5, splash:2.4,
             desc:'Slow, costly shells. Cracks armored targets open, wasted on light ones.' },
   flamer: { name:'Flamer',       short:'FLAMER', tag:'ANTI-LIGHT · SHORT RANGE', css:'#ff5a2a', prefer:'light',   interval:.05,  cost:1.4, dmg:5,   mult:{light:1.5, armored:.1}, turn:7, range:8, cone:.4,
             desc:'Continuous cone of fire. Melts light swarms up close, useless at range.' },
@@ -559,7 +559,7 @@ function buildTurret(id){
   else { mk(new THREE.BoxGeometry(.4,.34,.9),MAT.hull,0,.24,0,b); mk(new THREE.BoxGeometry(.07,.07,.9),MAT.hullDark,-.15,.24,-.8,b); mk(new THREE.BoxGeometry(.07,.07,.9),MAT.hullDark,.15,.24,-.8,b); mk(new THREE.OctahedronGeometry(.15,0),MAT.cyan,0,.24,-.75,b).castShadow=false; mk(new THREE.BoxGeometry(.42,.06,.3),MAT.cyan,0,.43,.15,b).castShadow=false; len=1.25; }
   return {t,b,len};
 }
-function recalc(w){ const k=w.lvl-1; w.dmg=w.def.dmg*(1+.25*k); w.cost=w.def.cost*Math.pow(.92,k); }
+function recalc(w){ const k=w.lvl-1; w.dmg=w.def.dmg*(1+.25*k); w.cost=w.def.cost; }
 function addWeapon(id){
   const slot=weapons.findIndex(w=>!w); if(slot<0) return;
   const tr=buildTurret(id), h=HARD[slot]; tr.t.position.set(h[0],h[1],h[2]); mech.body.add(tr.t);
@@ -691,7 +691,7 @@ function showPick(first){
   for(const o of buildOptions(first)){
     const d = o.kind==='perk' ? PERKS[o.id] : WEAPONS[o.id], b=document.createElement('button'); b.className='card'; b.style.setProperty('--c',d.css);
     const badge = o.kind==='weapon' ? 'NEW' : o.kind==='up' ? `LV ${o.w.lvl} → ${o.w.lvl+1}` : '';
-    const desc = o.kind==='up' ? '+25% damage and 8% less power per shot.' : d.desc;
+    const desc = o.kind==='up' ? '+25% damage.' : d.desc;
     b.innerHTML=`<div class="ci">${icon(o.id)}</div><div><div class="t">${d.name}${badge?`<em>${badge}</em>`:''}</div><div class="g">${d.tag}</div><div class="d">${desc}</div></div>`;
     b.addEventListener('click',()=>{ applyOption(o); $('ovPick').classList.remove('on'); state='play'; last=performance.now(); SFX.pick(); buzz(20); });
     wrap.appendChild(b);
