@@ -40,8 +40,6 @@ body{display:flex;align-items:center;justify-content:center;background:radial-gr
 #pwr.low #pwrFill{background:linear-gradient(90deg,#ff7a1a,#ffc14a)}
 #pwr.stall #pwrFill{background:#ff3d2e}
 #pwrTxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2.3cqw;font-weight:800;letter-spacing:.16em;text-shadow:0 1px 2px #000}
-#toast{position:absolute;left:0;right:0;top:20%;text-align:center;font-size:5cqw;font-weight:900;letter-spacing:.18em;color:#fff;text-shadow:0 0 4cqw #ff8a1f,0 2px 4px #000;opacity:0;transition:opacity .45s;pointer-events:none}
-#toast small{display:block;font-size:3cqw;letter-spacing:.24em;color:#ffc14a;margin-top:.6cqh}
 .slot{display:flex;flex-direction:column;align-items:center;gap:.7cqh;--c:#55606e}
 .btn{position:relative;width:19.5cqw;height:19.5cqw;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2b333e,#12161b);box-shadow:0 .6cqw 0 #05070a,inset 0 0 0 1px #ffffff14;touch-action:none;transition:transform .05s}
 .btn svg.r{position:absolute;inset:-4%;width:108%;height:108%;transform:rotate(-90deg)}
@@ -83,7 +81,6 @@ body{display:flex;align-items:center;justify-content:center;background:radial-gr
   <div id="view">
     <canvas id="c"></canvas>
     <div id="vig"></div>
-    <div id="toast"></div>
     <div id="hud">
       <div class="row"><span>HP</span><div class="bar"><i id="hpFill"></i><span id="hpTxt"></span></div></div>
       <div class="row"><span id="lvl">LV 1</span><div class="bar xp"><i id="xpFill"></i></div><span id="dist">0 m</span></div>
@@ -656,8 +653,7 @@ addEventListener('keydown',e=>{ const i='1234'.indexOf(e.key); if(i>=0&&weapons[
 addEventListener('keyup',e=>{ const i='1234'.indexOf(e.key); if(i>=0&&weapons[i]) weapons[i].held=false; });
 addEventListener('contextmenu',e=>e.preventDefault());
 const hpFill=$('hpFill'), hpTxt=$('hpTxt'), xpFill=$('xpFill'), lvlEl=$('lvl'), distEl=$('dist'), vig=$('vig');
-const pwr=$('pwr'), pwrFill=$('pwrFill'), pwrTxt=$('pwrTxt'), toastEl=$('toast'); let pwrCls='', toastT=0;
-function toast(t,sub){ toastEl.innerHTML=t+(sub?`<small>${sub}</small>`:''); toastEl.style.opacity=1; clearTimeout(toastT); toastT=setTimeout(()=>toastEl.style.opacity=0,1600); }
+const pwr=$('pwr'), pwrFill=$('pwrFill'), pwrTxt=$('pwrTxt'); let pwrCls='';
 function hud(){
   hpFill.style.transform=`scaleX(${clamp(game.hp/game.maxHp,0,1)})`; hpTxt.textContent=`${Math.ceil(game.hp)} / ${game.maxHp}`;
   xpFill.style.transform=`scaleX(${clamp(game.xp/xpNeed(),0,1)})`; lvlEl.textContent='LV '+game.level; distEl.textContent=Math.round(-mech.z)+' m';
@@ -676,7 +672,7 @@ function hud(){
 let state='menu';
 const fresh=()=>({ hp:CFG.maxHp, maxHp:CFG.maxHp, regen:0, xp:0, level:1, kills:0, t:0, hurtT:0, deadT:0, boomT:0,
   power:CFG.power, maxPower:CFG.power, recharge:CFG.recharge, sinceFire:9, stall:0,
-  wave:0, phase:'gap', waveT:2, fightT:0, fightMax:20, second:null, lastPat:null });
+  wave:0, phase:'gap', waveT:1, fightT:0, fightMax:20, second:null, lastPat:null });
 const game=fresh();
 const xpNeed = ()=> CFG.xpBase+game.level*CFG.xpPerLevel;
 function buildOptions(first){
@@ -730,14 +726,14 @@ function director(dt){
   if(game.phase==='fight'){
     game.fightT+=dt;
     if(game.second && game.fightT>3.5){ if(enemies.length<=CFG.maxEnemies-8) game.second.f(k,zf); game.second=null; }
-    if(!game.second && (enemies.length===0 || game.fightT>game.fightMax)){ game.phase='gap'; game.waveT=Math.max(2,4.5-game.wave*.1); }
+    if(!game.second && (enemies.length===0 || game.fightT>game.fightMax)){ game.phase='gap'; game.waveT=0; }
     return;
   }
   game.waveT-=dt; if(game.waveT>0 || enemies.length>CFG.maxEnemies-8) return;
   game.wave++; const p=pickPattern(); game.lastPat=p; p.f(clamp((game.wave-1)/18,0,1),zf);
-  game.second=null; let sub=p.name;
-  if(game.wave>=9){ const q=PATTERNS.filter(o=>o.min<=game.wave&&o!==p); game.second=q[Math.floor(rnd(q.length))]; sub+=' + '+game.second.name; }
-  game.phase='fight'; game.fightT=0; game.fightMax=Math.max(12,24-game.wave*.4); toast('WAVE '+game.wave,sub);
+  game.second=null;
+  if(game.wave>=9){ const q=PATTERNS.filter(o=>o.min<=game.wave&&o!==p); game.second=q[Math.floor(rnd(q.length))]; }
+  game.phase='fight'; game.fightT=0; game.fightMax=Math.max(12,24-game.wave*.4);
 }
 function step(dt){
   updateMech(dt,true); director(dt); updateEnemies(dt); updateWeapons(dt); updateShots(dt);
